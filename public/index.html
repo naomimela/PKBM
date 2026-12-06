@@ -1,0 +1,80 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Ujian Online</title>
+<style>
+:root{--bg:#080d1b;--c:#0f1527;--b:#222b45;--t:#e8ecf8;--m:#8d98b8;--a:#5b8cff;--r:#ff6b6b;--g:#3ddc97}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.5 system-ui,sans-serif}
+h1,h2,h3{margin:.2em 0 .5em}.m{color:var(--m)}.er{color:var(--r)}
+.box{max-width:380px;margin:12vh auto;padding:24px;background:var(--c);border:1px solid var(--b);border-radius:16px;display:grid;gap:10px}
+.wrap{max-width:900px;margin:0 auto;padding:16px}.card{background:var(--c);border:1px solid var(--b);border-radius:14px;padding:16px;margin:0 0 14px}
+input,select,textarea{width:100%;padding:10px;background:#0a1020;color:var(--t);border:1px solid var(--b);border-radius:8px;font:inherit;margin:3px 0}
+input[type=radio],input[type=checkbox]{width:auto}textarea{min-height:80px}
+button{background:var(--a);color:#fff;border:0;padding:10px 16px;border-radius:8px;font:inherit;cursor:pointer}button.ghost{background:#1a2340}button.del{background:#3a1d28;padding:4px 10px}
+nav{display:flex;gap:6px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--b)}nav button{background:#1a2340}nav button.on{background:var(--a)}
+table{width:100%;border-collapse:collapse}td,th{padding:6px 8px;border-bottom:1px solid var(--b);text-align:left;font-size:14px}.sc{overflow-x:auto}
+.bar{position:sticky;top:0;z-index:5;display:flex;gap:14px;align-items:center;justify-content:space-between;padding:10px 16px;background:#0b1226;border-bottom:1px solid var(--b)}
+.tm{font-variant-numeric:tabular-nums;color:var(--g);font-weight:700}.op{display:block;padding:8px 10px;border:1px solid var(--b);border-radius:8px;margin:5px 0;cursor:pointer}
+.pdf{width:100%;height:70vh;border:1px solid var(--b);border-radius:10px;background:#fff}.sheet{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px;margin:10px 0 20px}.sheet label{margin-left:8px}
+#warn{position:fixed;left:0;right:0;bottom:0;background:var(--r);color:#fff;padding:12px;text-align:center;display:none}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}.kartu{border:1px dashed var(--m);border-radius:10px;padding:12px}
+@media print{nav,.bar,.noprint{display:none!important}body{background:#fff;color:#000}.kartu{border:1px solid #000;break-inside:avoid;background:#fff}.wrap{padding:0}.card{border:0;background:#fff}}
+</style></head><body><div id="app"></div><div id="warn"></div>
+<script>
+let PASS='',D={},T='siswa',IV;
+const api=(a,o={})=>fetch('/api',{method:'POST',body:JSON.stringify({a,pass:PASS,...o})}).then(r=>r.json());
+const $=s=>document.querySelector(s),app=$('#app'),uid=()=>Math.random().toString(36).slice(2,9);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const sv=k=>api('save',{k,v:D[k]}),hs=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))|0;return h};
+const dt=t=>new Date(t).toLocaleString('id-ID');
+function home(){app.innerHTML=`<div class=box><h1>Ujian Online</h1><button onclick=sLogin()>Masuk sebagai siswa</button><button class=ghost onclick=aLogin()>Masuk sebagai admin</button></div>`}
+function sLogin(){app.innerHTML=`<div class=box><h2>Masuk ujian</h2><input id=n placeholder="NIS"><input id=p type=password placeholder="Password"><input id=t placeholder="Token ujian"><button onclick=go()>Mulai ujian</button><p id=e class=er></p></div>`}
+async function go(){const r=await api('start',{nis:n.value.trim(),pw:p.value,token:t.value});if(r.e)return e.textContent=r.e;run(r,n.value.trim(),p.value)}
+async function run(r,nis,pw){
+ const {ex,qs}=r;let ans=r.at.ans||{},log=r.at.log||[],off=r.now-Date.now(),lf=0,ended=false;
+ let L=[...qs];if(ex.acak)L.sort((a,b)=>hs(nis+a.id)-hs(nis+b.id));
+ const pn=ex.pdfKey,url=r.pdf?URL.createObjectURL(await (await fetch(r.pdf)).blob()):'',total=L.length+(url?pn:0);
+ app.innerHTML=`<div class=bar><b>${esc(ex.judul)}</b><span id=pr></span><span id=tm class=tm></span><button onclick=fin()>Selesai</button></div><div class=wrap>
+ ${url?`<iframe src="${url}" class=pdf></iframe><div class=sheet>${[...Array(pn)].map((_,i)=>`<div><b>${i+1}</b>${[...'ABCD'].map(c=>`<label><input type=radio name=p${i} value=${c} ${ans['p'+i]===c?'checked':''} onchange="pick('p${i}','${c}')"> ${c}</label>`).join('')}</div>`).join('')}</div>`:''}
+ ${L.map((q,i)=>{let o=q.opts.map((t,j)=>[t,j]);if(ex.acak)o.sort((a,b)=>hs(nis+q.id+a[1])-hs(nis+q.id+b[1]));return `<div class=card><p><b>${i+1}.</b> ${esc(q.text)}</p>${o.map(([t,j],k)=>`<label class=op><input type=radio name=q${q.id} ${ans[q.id]===j?'checked':''} onchange="pick('${q.id}',${j})"> ${'ABCD'[k]}. ${esc(t)}</label>`).join('')}</div>`}).join('')}</div>`;
+ const prog=()=>$('#pr').textContent=`Terjawab ${Object.keys(ans).length}/${total}`;prog();
+ const done=s=>{ended=true;clearInterval(iv);app.innerHTML=`<div class=box><h2>Ujian selesai</h2><p class=m>Jawabanmu sudah tersimpan.${s!=null?` Nilai: <b>${s}</b>`:''}</p></div>`};
+ const beat=async()=>{if(ended)return;const x=await api('beat',{nis,pw,ex:ex.id,ans,log});if(x.done)done(x.score)};
+ window.pick=(k,v)=>{ans[k]=v;prog();beat()};
+ window.fin=async()=>{if(!confirm('Kumpulkan jawaban sekarang?'))return;const x=await api('fin',{nis,pw,ex:ex.id,ans,log});done(x.score)};
+ const flag=w=>{if(ended||Date.now()-lf<2000)return;lf=Date.now();log.push(new Date().toLocaleTimeString('id-ID')+' '+w);const m=$('#warn');m.textContent=`Peringatan: ${w} tercatat (${log.length}x)`;m.style.display='block';setTimeout(()=>m.style.display='none',4000);beat()};
+ document.addEventListener('visibilitychange',()=>document.hidden&&flag('pindah tab'));
+ addEventListener('blur',()=>flag('keluar layar'));
+ let c=0;const iv=setInterval(()=>{const l=r.deadline-(Date.now()+off);if(l<=0){fin2();return}$('#tm').textContent=Math.floor(l/6e4)+':'+String(Math.floor(l/1e3)%60).padStart(2,'0');if(++c%10==0)beat()},1000);
+ const fin2=async()=>{clearInterval(iv);const x=await api('fin',{nis,pw,ex:ex.id,ans,log});done(x.score)};
+}
+function aLogin(){app.innerHTML=`<div class=box><h2>Admin</h2><input id=ap type=password placeholder="Password admin"><button onclick=adm()>Masuk</button><p id=e class=er></p></div>`}
+async function adm(){PASS=ap.value;const r=await api('login');if(!r.ok)return e.textContent='Password salah';await load()}
+async function load(){D=await api('load');render()}
+function render(){clearInterval(IV);const tabs={siswa:'Siswa & Kelas',bank:'Bank Soal',ujian:'Ujian',monitor:'Monitoring',rekap:'Rekap Nilai',kartu:'Kartu Peserta'};
+ app.innerHTML=`<nav>${Object.entries(tabs).map(([k,v])=>`<button class="${T==k?'on':''}" onclick="T='${k}';render()">${v}</button>`).join('')}</nav><div class=wrap>${V[T]()}</div>`;if(T=='monitor')mon()}
+const V={
+siswa:()=>`<div class=card><h3>Import siswa massal</h3><p class=m>CSV: nis,nama,kelas,jurusan,password (dari Excel: Save As → CSV)</p><input type=file onchange="imp(this)" accept=.csv,.txt><textarea id=csv placeholder="atau tempel CSV di sini"></textarea><button onclick=imp()>Import</button></div>
+<div class=card><h3>Kenaikan kelas massal</h3><div style="display:flex;gap:8px"><input id=k1 placeholder="Dari kelas (mis. X-1)"><input id=k2 placeholder="Ke kelas (mis. XI-1 / LULUS)"><button onclick=naik()>Naikkan</button></div></div>
+<div class="card sc"><h3>${D.students.length} siswa</h3><table><tr><th>NIS<th>Nama<th>Kelas<th>Jurusan<th>${D.students.map(s=>`<tr><td>${esc(s.nis)}<td>${esc(s.nama)}<td>${esc(s.kelas)}<td>${esc(s.jurusan)}<td><button class=del onclick="del('students','${esc(s.nis)}','nis')">×</button>`).join('')}</table></div>`,
+bank:()=>`<div class=card><h3>Tambah soal</h3><input id=qc placeholder="Kategori (mis. Matematika)"><textarea id=qt placeholder="Teks soal"></textarea>${'ABCD'.split('').map((c,i)=>`<input id=qo${i} placeholder="Opsi ${c}">`).join('')}<select id=qk><option value=0>Kunci: A<option value=1>B<option value=2>C<option value=3>D</select><button onclick=addQ()>Simpan soal</button></div>
+<div class=card><h3>${D.bank.length} soal</h3>${D.bank.map((q,i)=>`<p><span class=m>[${esc(q.cat)}]</span> ${esc(q.text)} <span class=m>(kunci ${'ABCD'[q.key]})</span> <button class=del onclick="del('bank','${q.id}','id')">×</button></p>`).join('')}</div>`,
+ujian:()=>`<div class=card><h3>Buat ujian</h3><input id=xj placeholder="Judul ujian"><input id=xt placeholder="Token (kosong = acak)">Mulai<input id=xs type=datetime-local>Berakhir<input id=xe type=datetime-local><input id=xd type=number placeholder="Durasi (menit)" value=60><select id=xm><option value=bebas>Mode bebas (teks + PDF)<option value=teks>Hanya teks<option value=pdf>Hanya PDF</select><input id=xc placeholder="Kategori bank soal (kosong = semua)"><label><input type=checkbox id=xa checked> Acak soal & opsi</label>PDF soal (maks 4 MB)<input type=file id=xf accept=.pdf><input id=xk placeholder="Kunci PDF, mis. ABCDDACB"><button onclick=addEx()>Simpan ujian</button></div>
+<div class="card sc"><table><tr><th>Judul<th>Token<th>Jadwal<th>Mode<th>${D.exams.map(x=>`<tr><td>${esc(x.judul)}<td><b>${esc(x.token)}</b><td>${dt(x.start)} – ${dt(x.end)} (${x.dur}m)<td>${x.mode}<td><button class=del onclick="del('exams','${x.id}','id')">×</button>`).join('')}</table></div>`,
+monitor:()=>`<div class=card><select id=me onchange=mon()>${D.exams.map(x=>`<option value=${x.id}>${esc(x.judul)}</option>`).join('')}</select><div class=sc id=mt></div></div>`,
+rekap:()=>{const rows=D.att.filter(a=>a.done);return `<div class="card sc"><button onclick=csvOut()>Ekspor CSV</button><table><tr><th>Ujian<th>Kelas<th>Nama<th>Nilai<th>Pelanggaran${rows.map(a=>`<tr><td>${esc(D.exams.find(x=>x.id==a.ex)?.judul)}<td>${esc(a.kelas)}<td>${esc(a.nama)}<td><b>${a.score}</b><td>${a.log?.length||0}`).join('')}</table><p class=m>Rata-rata: ${rows.length?(rows.reduce((s,a)=>s+a.score,0)/rows.length).toFixed(1):'-'} · Tertinggi: ${Math.max(0,...rows.map(a=>a.score))} · Terendah: ${rows.length?Math.min(...rows.map(a=>a.score)):'-'}</p></div>`},
+kartu:()=>{const ks=[...new Set(D.students.map(s=>s.kelas))];const k=window.KS??ks[0];return `<div class="card noprint"><select onchange="KS=this.value;render()">${ks.map(x=>`<option ${x==k?'selected':''}>${esc(x)}</option>`).join('')}</select><button onclick=print()>Cetak kartu</button></div><div class=cards>${D.students.filter(s=>s.kelas==k).map(s=>`<div class=kartu><b>KARTU PESERTA UJIAN</b><br>${esc(s.nama)}<br>Kelas: ${esc(s.kelas)} ${esc(s.jurusan)}<br>NIS: ${esc(s.nis)}<br>Password: ${esc(s.pass)}<br><small>${location.origin}</small></div>`).join('')}</div>`}};
+async function imp(el){const t=el?.files?await el.files[0].text():csv.value;
+ const rows=t.split(/\r?\n/).map(l=>l.split(/[,;\t]/).map(x=>x.trim())).filter(r=>r[0]&&r[0].toLowerCase()!='nis');
+ for(const [nis,nama,kelas,jurusan,pass] of rows){const s={nis,nama,kelas,jurusan,pass:pass||nis},i=D.students.findIndex(x=>x.nis==nis);i<0?D.students.push(s):D.students[i]=s}
+ await sv('students');alert(rows.length+' siswa diimpor');render()}
+async function naik(){let n=0;D.students.forEach(s=>{if(s.kelas==k1.value.trim()){s.kelas=k2.value.trim();n++}});await sv('students');alert(n+' siswa dinaikkan');render()}
+async function del(k,v,f){if(!confirm('Hapus?'))return;D[k]=D[k].filter(x=>x[f]!=v);await sv(k);render()}
+async function addQ(){D.bank.push({id:uid(),cat:qc.value.trim(),text:qt.value,opts:[qo0.value,qo1.value,qo2.value,qo3.value],key:+qk.value});await sv('bank');render()}
+async function addEx(){const id=uid(),f=xf.files[0];const x={id,judul:xj.value,token:xt.value||id.slice(0,6).toUpperCase(),start:new Date(xs.value).getTime(),end:new Date(xe.value).getTime(),dur:+xd.value||60,mode:xm.value,cat:xc.value.trim(),acak:xa.checked,pdfKey:xk.value.toUpperCase().replace(/[^ABCD]/g,'')};
+ if(f){if(f.size>4e6)return alert('PDF maks 4 MB');const d=await new Promise(r=>{const fr=new FileReader;fr.onload=()=>r(fr.result);fr.readAsDataURL(f)});await api('pdf',{id,data:d})}
+ D.exams.push(x);await sv('exams');render()}
+async function mon(){if(!$('#me'))return;const r=await api('load');D.att=r.att;const id=$('#me').value,n=Date.now();
+ $('#mt').innerHTML=`<table><tr><th>Nama<th>Kelas<th>Status<th>Terjawab<th>Pelanggaran${D.att.filter(a=>a.ex==id).map(a=>`<tr><td>${esc(a.nama)}<td>${esc(a.kelas)}<td>${a.done?'Selesai':n-a.last<25000?'🟢 Online':'⚪ Offline'}<td>${Object.keys(a.ans).length}<td>${a.log?.length||0} <span class=m>${esc((a.log||[]).slice(-2).join('; '))}</span>`).join('')}</table>`;
+ clearTimeout(IV);IV=setTimeout(mon,5000)}
+function csvOut(){const q=s=>`"${String(s??'').replace(/"/g,'""')}"`;const t=['Ujian,Kelas,NIS,Nama,Nilai,Pelanggaran',...D.att.filter(a=>a.done).map(a=>[D.exams.find(x=>x.id==a.ex)?.judul,a.kelas,a.nis,a.nama,a.score,a.log?.length||0].map(q).join(','))].join('\n');
+ const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));l.download='rekap-nilai.csv';l.click()}
+home();
+</script></body></html>
